@@ -1,10 +1,65 @@
 import 'package:flutter/material.dart';
+import '../models/product.dart';
+import '../services/gst_calculator.dart';
 
-class BillingScreen extends StatelessWidget {
+class BillingScreen extends StatefulWidget {
   const BillingScreen({super.key});
 
   @override
+  State<BillingScreen> createState() => _BillingScreenState();
+}
+
+class _BillingScreenState extends State<BillingScreen> {
+  // 1. Cart list
+  List<Product> cart = [];
+
+  // Dummy products to add randomly
+  final List<Product> _dummyProducts = [
+    Product(name: 'Industrial Power Drill', price: 12450.00, gst: 18.0),
+    Product(name: 'High-Precision Caliper', price: 3200.00, gst: 18.0),
+    Product(name: 'Protective Gear Set', price: 850.00, gst: 5.0),
+    Product(name: 'Lithium Battery Pack', price: 4100.00, gst: 18.0),
+    Product(name: 'Office Chair', price: 6500.00, gst: 12.0),
+  ];
+
+  void _addDummyProduct() {
+    setState(() {
+      _dummyProducts.shuffle();
+      cart.add(_dummyProducts.first);
+    });
+  }
+
+  void _clearCart() {
+    setState(() {
+      cart.clear();
+    });
+  }
+
+  // Calculate Grand Total for the entire cart
+  double _calculateGrandTotal() {
+    double total = 0;
+    for (var product in cart) {
+      total += calculateTotal(product.price, product.gst);
+    }
+    return total;
+  }
+
+  // Calculate Total CGST / SGST just for UI realism based on previous design
+  double _calculateTotalGst(bool isCgst) {
+    double totalTax = 0;
+    for (var product in cart) {
+      double gstAmount = (product.price * product.gst) / 100;
+      totalTax += gstAmount / 2; // Split into CGST / SGST
+    }
+    return totalTax;
+  }
+
+  @override
   Widget build(BuildContext context) {
+    double grandTotal = _calculateGrandTotal();
+    double totalCgst = _calculateTotalGst(true);
+    double totalSgst = _calculateTotalGst(false);
+
     return Scaffold(
       backgroundColor: const Color(0xFFF8F9FA),
       appBar: AppBar(
@@ -25,51 +80,100 @@ class BillingScreen extends StatelessWidget {
       ),
       body: Column(
         children: [
-          Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(16.0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'Available Products',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF1E1E1E)),
+          // Top Buttons Section
+          Padding(
+            padding: const EdgeInsets.all(16.0),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                ElevatedButton.icon(
+                  onPressed: _addDummyProduct,
+                  icon: const Icon(Icons.add_shopping_cart, color: Colors.white, size: 18),
+                  label: const Text('Add Product', style: TextStyle(color: Colors.white)),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF005CAA),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                   ),
-                  const SizedBox(height: 12),
-                  Container(
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF3F4F6),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: const TextField(
-                      decoration: InputDecoration(
-                        hintText: 'Search inventory...',
-                        hintStyle: TextStyle(color: Color(0xFF6B7280)),
-                        prefixIcon: Icon(Icons.search, color: Color(0xFF6B7280)),
-                        border: InputBorder.none,
-                        contentPadding: EdgeInsets.symmetric(vertical: 14),
-                      ),
-                    ),
+                ),
+                OutlinedButton.icon(
+                  onPressed: _clearCart,
+                  icon: const Icon(Icons.remove_shopping_cart, color: Colors.red, size: 18),
+                  label: const Text('Clear Cart', style: TextStyle(color: Colors.red)),
+                  style: OutlinedButton.styleFrom(
+                    side: const BorderSide(color: Colors.red),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                   ),
-                  const SizedBox(height: 20),
-                  _buildProductCard('Industrial Power\nDrill - XL45', 'SKU: PD-2024-01', '₹12,450.00'),
-                  const SizedBox(height: 12),
-                  _buildProductCard('High-Precision\nCaliper', 'SKU: HP-MEAS-09', '₹3,200.00'),
-                  const SizedBox(height: 12),
-                  _buildProductCard('Protective Gear Set', 'SKU: SF-KIT-44', '₹850.00'),
-                  const SizedBox(height: 12),
-                  _buildProductCard('Lithium Battery\nPack (20V)', 'SKU: BT-LI-20V', '₹4,100.00'),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
+          
+          // Cart Items List
+          Expanded(
+            child: cart.isEmpty
+                ? const Center(
+                    child: Text(
+                      'Cart is empty. Add products to generate a bill.',
+                      style: TextStyle(color: Color(0xFF6B7280)),
+                    ),
+                  )
+                : ListView.builder(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    itemCount: cart.length,
+                    itemBuilder: (context, index) {
+                      final product = cart[index];
+                      final itemTotal = calculateTotal(product.price, product.gst);
+
+                      return Card(
+                        color: Colors.white,
+                        elevation: 1,
+                        margin: const EdgeInsets.only(bottom: 12),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                        child: Padding(
+                          padding: const EdgeInsets.all(16.0),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              // Left: Name & GST percent
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      product.name,
+                                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      'Base: ₹${product.price.toStringAsFixed(2)} | GST: ${product.gst}%',
+                                      style: const TextStyle(color: Color(0xFF6B7280), fontSize: 13),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              // Right: Item Total
+                              Text(
+                                '₹${itemTotal.toStringAsFixed(2)}',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  color: Color(0xFF005CAA),
+                                  fontSize: 16,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+          ),
+          
+          // Bottom Total Section
           Container(
             padding: const EdgeInsets.all(20),
             decoration: const BoxDecoration(
               color: Color(0xFFF3F4F6),
-              border: Border(
-                top: BorderSide(color: Color(0xFFE5E7EB), width: 1),
-              ),
+              border: Border(top: BorderSide(color: Color(0xFFE5E7EB), width: 1)),
             ),
             child: Column(
               children: [
@@ -78,21 +182,21 @@ class BillingScreen extends StatelessWidget {
                   children: [
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
-                      children: const [
-                        Text('CGST (9%)', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF4B5563), letterSpacing: 1.2)),
-                        SizedBox(height: 4),
-                        Text('₹0.00', style: TextStyle(fontSize: 18, color: Color(0xFF1F2937))),
+                      children: [
+                        const Text('CGST', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF4B5563))),
+                        const SizedBox(height: 4),
+                        Text('₹${totalCgst.toStringAsFixed(2)}', style: const TextStyle(fontSize: 16, color: Color(0xFF1F2937))),
                       ],
                     ),
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
-                      children: const [
-                        Text('SGST (9%)', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF4B5563), letterSpacing: 1.2)),
-                        SizedBox(height: 4),
-                        Text('₹0.00', style: TextStyle(fontSize: 18, color: Color(0xFF1F2937))),
+                      children: [
+                        const Text('SGST', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF4B5563))),
+                        const SizedBox(height: 4),
+                        Text('₹${totalSgst.toStringAsFixed(2)}', style: const TextStyle(fontSize: 16, color: Color(0xFF1F2937))),
                       ],
                     ),
-                    const SizedBox(width: 40), 
+                    const SizedBox(width: 40),
                   ],
                 ),
                 const SizedBox(height: 20),
@@ -102,10 +206,10 @@ class BillingScreen extends StatelessWidget {
                       flex: 2,
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
-                        children: const [
-                          Text('TOTAL\nAMOUNT', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF005CAA), letterSpacing: 1.2)),
-                          SizedBox(height: 4),
-                          Text('₹0.00', style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold, color: Color(0xFF1F2937))),
+                        children: [
+                          const Text('TOTAL AMOUNT', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF005CAA), letterSpacing: 1.2)),
+                          const SizedBox(height: 4),
+                          Text('₹${grandTotal.toStringAsFixed(2)}', style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Color(0xFF1F2937))),
                         ],
                       ),
                     ),
@@ -114,18 +218,13 @@ class BillingScreen extends StatelessWidget {
                       child: SizedBox(
                         height: 55,
                         child: ElevatedButton(
-                          onPressed: () {},
+                          onPressed: cart.isEmpty ? null : () {},
                           style: ElevatedButton.styleFrom(
                             backgroundColor: const Color(0xFF005CAA),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(8),
-                            ),
+                            disabledBackgroundColor: const Color(0xFF9CA3AF),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                           ),
-                          child: const Text(
-                            'GENERATE\nBILL',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.white),
-                          ),
+                          child: const Text('GENERATE BILL', textAlign: TextAlign.center, style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.white)),
                         ),
                       ),
                     ),
@@ -151,66 +250,6 @@ class BillingScreen extends StatelessWidget {
           BottomNavigationBarItem(icon: Icon(Icons.home), label: 'HOME'),
           BottomNavigationBarItem(icon: Icon(Icons.receipt), label: 'BILLING'),
           BottomNavigationBarItem(icon: Icon(Icons.history), label: 'HISTORY'),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildProductCard(String title, String sku, String price) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(8),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x0A000000),
-            blurRadius: 4,
-            offset: Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF1E1E1E)),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  sku,
-                  style: const TextStyle(fontSize: 12, color: Color(0xFF6B7280)),
-                ),
-              ],
-            ),
-          ),
-          Row(
-            children: [
-              Text(
-                price,
-                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF005CAA)),
-              ),
-              const SizedBox(width: 16),
-              ElevatedButton.icon(
-                onPressed: () {},
-                icon: const Icon(Icons.add, size: 16, color: Colors.white),
-                label: const Text('Add', style: TextStyle(color: Colors.white)),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF005CAA),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  minimumSize: Size.zero,
-                ),
-              ),
-            ],
-          ),
         ],
       ),
     );
