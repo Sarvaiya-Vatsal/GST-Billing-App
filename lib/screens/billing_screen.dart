@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import '../models/product.dart';
+import '../models/invoice.dart';
 import '../services/gst_calculator.dart';
+import '../services/db_service.dart';
 
 class BillingScreen extends StatefulWidget {
   const BillingScreen({super.key});
@@ -10,10 +12,9 @@ class BillingScreen extends StatefulWidget {
 }
 
 class _BillingScreenState extends State<BillingScreen> {
-  // 1. Cart list
+  final DbService _dbService = DbService();
   List<Product> cart = [];
 
-  // Dummy products to add randomly
   final List<Product> _dummyProducts = [
     Product(name: 'Industrial Power Drill', price: 12450.00, gst: 18.0),
     Product(name: 'High-Precision Caliper', price: 3200.00, gst: 18.0),
@@ -35,7 +36,6 @@ class _BillingScreenState extends State<BillingScreen> {
     });
   }
 
-  // Calculate Grand Total for the entire cart
   double _calculateGrandTotal() {
     double total = 0;
     for (var product in cart) {
@@ -44,14 +44,36 @@ class _BillingScreenState extends State<BillingScreen> {
     return total;
   }
 
-  // Calculate Total CGST / SGST just for UI realism based on previous design
   double _calculateTotalGst(bool isCgst) {
     double totalTax = 0;
     for (var product in cart) {
       double gstAmount = (product.price * product.gst) / 100;
-      totalTax += gstAmount / 2; // Split into CGST / SGST
+      totalTax += gstAmount / 2;
     }
     return totalTax;
+  }
+
+  void _generateBill() {
+    if (cart.isEmpty) return;
+
+    final double grandTotal = _calculateGrandTotal();
+    final invoice = Invoice(
+      items: List.from(cart), // Create a copy of the list
+      totalAmount: grandTotal,
+      date: DateTime.now(),
+    );
+
+    _dbService.addInvoice(invoice);
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Bill generated and saved successfully!')),
+    );
+
+    setState(() {
+      cart.clear();
+    });
+
+    Navigator.pushReplacementNamed(context, '/history');
   }
 
   @override
@@ -80,7 +102,6 @@ class _BillingScreenState extends State<BillingScreen> {
       ),
       body: Column(
         children: [
-          // Top Buttons Section
           Padding(
             padding: const EdgeInsets.all(16.0),
             child: Row(
@@ -98,7 +119,7 @@ class _BillingScreenState extends State<BillingScreen> {
                 OutlinedButton.icon(
                   onPressed: _clearCart,
                   icon: const Icon(Icons.remove_shopping_cart, color: Colors.red, size: 18),
-                  label: const Text('Clear Cart', style: TextStyle(color: Colors.red)),
+                  label: const Text('Clear', style: TextStyle(color: Colors.red)),
                   style: OutlinedButton.styleFrom(
                     side: const BorderSide(color: Colors.red),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -108,7 +129,6 @@ class _BillingScreenState extends State<BillingScreen> {
             ),
           ),
           
-          // Cart Items List
           Expanded(
             child: cart.isEmpty
                 ? const Center(
@@ -134,7 +154,6 @@ class _BillingScreenState extends State<BillingScreen> {
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              // Left: Name & GST percent
                               Expanded(
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -151,7 +170,6 @@ class _BillingScreenState extends State<BillingScreen> {
                                   ],
                                 ),
                               ),
-                              // Right: Item Total
                               Text(
                                 '₹${itemTotal.toStringAsFixed(2)}',
                                 style: const TextStyle(
@@ -168,7 +186,6 @@ class _BillingScreenState extends State<BillingScreen> {
                   ),
           ),
           
-          // Bottom Total Section
           Container(
             padding: const EdgeInsets.all(20),
             decoration: const BoxDecoration(
@@ -218,7 +235,7 @@ class _BillingScreenState extends State<BillingScreen> {
                       child: SizedBox(
                         height: 55,
                         child: ElevatedButton(
-                          onPressed: cart.isEmpty ? null : () {},
+                          onPressed: cart.isEmpty ? null : _generateBill,
                           style: ElevatedButton.styleFrom(
                             backgroundColor: const Color(0xFF005CAA),
                             disabledBackgroundColor: const Color(0xFF9CA3AF),
